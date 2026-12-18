@@ -1,5 +1,5 @@
 import { Download, FileText, FileWarning } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getSite } from '../api'
 import Footer from '../components/layout/Footer'
@@ -56,6 +56,17 @@ export default function SharedQuotation() {
     const [data, setData] = useState<ShareLookup | null>(null)
     const [error, setError] = useState<string | null>(null)
     const [loading, setLoading] = useState(true)
+    const checkoutBusy = useRef(false)
+    useEffect(() => {
+        const restore = (event: PageTransitionEvent) => {
+            if (event.persisted) {
+                checkoutBusy.current = false
+                setPaying(false)
+            }
+        }
+        window.addEventListener('pageshow', restore)
+        return () => window.removeEventListener('pageshow', restore)
+    }, [])
     const [paying, setPaying] = useState(false)
     const [payError, setPayError] = useState<string | null>(null)
     const [wrongAccount, setWrongAccount] = useState(false)
@@ -98,6 +109,7 @@ export default function SharedQuotation() {
     }
 
     async function handlePay() {
+        if (checkoutBusy.current) return
         setPayError(null)
         setWrongAccount(false)
 
@@ -106,11 +118,12 @@ export default function SharedQuotation() {
             return
         }
 
+        checkoutBusy.current = true
         setPaying(true)
         try {
             const result = await apiFetch<{ url: string }>(
                 `/api/quotation-shares/${encodeURIComponent(token)}/checkout-session`,
-                { method: 'POST', token: authToken },
+                { method: 'POST', token: authToken, signal: AbortSignal.timeout(30000) },
             )
             window.location.assign(result.url)
         } catch (err) {
@@ -118,7 +131,8 @@ export default function SharedQuotation() {
             if (message.toLowerCase().includes('issued to') || message.toLowerCase().includes('forbidden')) {
                 setWrongAccount(true)
             }
-            setPayError(message)
+            checkoutBusy.current = false
+            setPayError(err instanceof Error && err.name === 'TimeoutError' ? 'Checkout took too long. Please try again.' : message)
             setPaying(false)
         }
     }
@@ -229,12 +243,13 @@ export default function SharedQuotation() {
                                         ) : null}
                                         <button
                                             type="button"
-                                            disabled={paying}
+                                            disabled={paying} aria-busy={paying}
                                             onClick={() => void handlePay()}
                                             className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-[3px] bg-royal px-6 py-3.5 text-sm font-medium uppercase tracking-[0.14em] text-cream transition-colors duration-300 hover:bg-gold-deep hover:text-royal disabled:cursor-wait disabled:opacity-70"
                                         >
                                             {paying
-                                                ? 'Redirecting…'
+                                                ? 'Opening checkout…'
+                                                : payError && !wrongAccount ? 'Retry payment'
                                                 : isLoggedIn
                                                   ? `Pay remaining ${booking.remaining}`
                                                   : 'Create account to pay'}
@@ -284,7 +299,7 @@ export default function SharedQuotation() {
                                             </div>
                                         ) : null}
                                         {payError && !wrongAccount ? (
-                                            <p className="mt-3 text-center text-sm text-red-800">{payError}</p>
+                                            <p role="alert" className="mt-3 text-center text-sm text-red-800">{payError}</p>
                                         ) : null}
                                     </div>
                                 ) : booking && booking.remainingCents <= 0 ? (
