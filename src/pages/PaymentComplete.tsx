@@ -1,4 +1,4 @@
-import { CheckCircle2, XCircle } from 'lucide-react'
+import { CheckCircle2, Clock3, XCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { getSite } from '../api'
@@ -7,9 +7,60 @@ import Header from '../components/layout/Header'
 import Seo from '../components/seo/Seo'
 import type { SiteInfo } from '../types/content'
 
+import { apiFetch } from '../lib/apiClient'
+import { useAuth } from '../lib/auth'
+import { checkoutId, pollCheckout, type CheckoutStatus } from '../lib/checkoutStatus'
+
+const messages = {
+    processing: ['Checking your payment', 'We’re waiting for confirmation from Stripe. Please don’t pay again.'],
+    success: ['Payment received', 'Thank you. We’ve applied your payment to your booking.'],
+    failed: ['Payment failed', 'Stripe could not complete your payment. Return to your quotation to try again.'],
+    cancelled: ['Payment cancelled', 'You left checkout. You can return to your quotation when you’re ready.'],
+    expired: ['Checkout expired', 'Return to your quotation to start a new checkout.'],
+    timeout: ['Payment still processing', 'Confirmation can take longer for some payment methods. Check again later before making another payment.'],
+    unavailable: ['Payment unverified', 'We couldn’t verify this checkout. Check your quotation or contact AVENtures before paying again.'],
+    login: ['Sign in to check payment', 'Use the account you used at checkout.'],
+}
+
+function Confirmation({ id, auth }: { id: string | null, auth: string | null }) {
+    const [result, setResult] = useState<CheckoutStatus | 'timeout'>('processing')
+    const [retry, setRetry] = useState(0)
+    useEffect(() => {
+        if (!id || !auth) return
+        return pollCheckout(async signal => {
+            const response = await apiFetch<{ status: CheckoutStatus }>(`/api/stripe/checkout/${id}`, {
+                token: auth, signal, cache: 'no-store',
+            })
+            return response.status
+        }, setResult)
+    }, [id, auth, retry])
+
+    const status = !id ? 'unavailable' : !auth ? 'login' : result
+    const [title, message] = messages[status]
+    const Icon = status === 'success' ? CheckCircle2 : status === 'processing' || status === 'timeout' ? Clock3 : XCircle
+    return (
+        <div aria-live="polite">
+            <Icon size={36} className="mx-auto text-royal" strokeWidth={1.4} />
+            <h1 className="mt-5 font-noto-serif text-3xl text-royal">{title}</h1>
+            <p className="mt-3 text-sm leading-relaxed text-ink/60">{message}</p>
+            {status === 'login' && (
+                <Link className="mt-5 inline-block text-royal underline"
+                    to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`}>Sign in</Link>
+            )}
+            {id && (status === 'timeout' || status === 'unavailable') && (
+                <button className="mt-5 text-sm text-royal underline underline-offset-4" onClick={() => {
+                    setResult('processing')
+                    setRetry(value => value + 1)
+                }}>Check payment again</button>
+            )}
+        </div>
+    )
+}
+
 export default function PaymentComplete() {
     const [searchParams] = useSearchParams()
-    const status = searchParams.get('status') === 'success' ? 'success' : 'cancel'
+    const id = checkoutId(searchParams)
+    const { token: auth, isLoading, appUser } = useAuth()
     const token = searchParams.get('token')
     const [site, setSite] = useState<SiteInfo | null>(null)
 
@@ -22,7 +73,7 @@ export default function PaymentComplete() {
     return (
         <div className="luxury-paper font-poppins flex min-h-svh flex-col">
             <Seo
-                title={status === 'success' ? 'Payment received — AVENtures' : 'Payment cancelled — AVENtures'}
+                title="Payment status — AVENtures"
                 description="Stripe Checkout return page for quotation payments."
                 path="/payments/complete"
                 noIndex
@@ -31,24 +82,8 @@ export default function PaymentComplete() {
             <main className="flex-1">
                 <div className="site-container pb-24 pt-36 sm:pt-40">
                     <div className="mx-auto max-w-lg border border-royal/10 bg-white px-6 py-12 text-center shadow-[0_12px_35px_rgba(22,55,101,0.07)]">
-                        {status === 'success' ? (
-                            <>
-                                <CheckCircle2 size={36} className="mx-auto text-royal" strokeWidth={1.4} />
-                                <h1 className="mt-5 font-noto-serif text-3xl text-royal">Payment received</h1>
-                                <p className="mt-3 text-sm leading-relaxed text-ink/60">
-                                    Thank you. Your payment is being confirmed. If the balance does not update within a
-                                    few moments, refresh your quotation or contact AVENtures.
-                                </p>
-                            </>
-                        ) : (
-                            <>
-                                <XCircle size={36} className="mx-auto text-royal/50" strokeWidth={1.4} />
-                                <h1 className="mt-5 font-noto-serif text-3xl text-royal">Payment cancelled</h1>
-                                <p className="mt-3 text-sm leading-relaxed text-ink/60">
-                                    No charge was made. You can return to your quotation and try again whenever you are
-                                    ready.
-                                </p>
-                            </>
+                        {isLoading ? <p>Checking your account…</p> : (
+                            <Confirmation key={`${id}:${appUser?.id}:${!!auth}`} id={id} auth={auth} />
                         )}
 
                         <div className="mt-8 flex flex-col gap-3">
