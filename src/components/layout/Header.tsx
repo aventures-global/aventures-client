@@ -197,7 +197,7 @@ export default function Header() {
     const onVisaServicePage = location.pathname.startsWith(VISA_SERVICE_PREFIX)
     const onDestinationDetail = location.pathname.startsWith('/destinations/')
     const hasEditorialHero = onHome || onDestinationDetail
-    const { user, isLoggedIn, logout } = useAuth()
+    const { user, isLoggedIn, isLoading, logout } = useAuth()
     const { itemCount } = useCart()
     const overHomeHero = hasEditorialHero && !pastHero
     const lightNavigation = !overHomeHero
@@ -262,7 +262,9 @@ export default function Header() {
             (to === '/about' && location.pathname.startsWith('/about'))
         )
     }
-    const accountAction = isLoggedIn ? (
+    const accountAction = isLoading ? (
+        <span aria-hidden="true" className="block size-9" />
+    ) : isLoggedIn ? (
         <AccountMenu
             name={user?.name}
             email={user?.email}
@@ -319,7 +321,7 @@ export default function Header() {
                             </NavLink>
                         ))}
                     </nav>
-                    {isLoggedIn ? accountAction : <div className="hidden xl:block">{accountAction}</div>}
+                    {isLoading || isLoggedIn ? accountAction : <div className="hidden xl:block">{accountAction}</div>}
                     <button
                         type="button"
                         className={`relative z-[81] -mr-1 flex min-h-11 min-w-11 items-center justify-center rounded-md transition-colors hover:text-gold xl:hidden ${
@@ -367,7 +369,7 @@ export default function Header() {
                                 )
                             })}
                             <div className="mt-4 border-t border-royal/15 pt-4">
-                                {!isLoggedIn ? (
+                                {isLoading ? null : !isLoggedIn ? (
                                     <Link
                                         to="/login"
                                         onClick={() => setDrawerOpen(false)}
