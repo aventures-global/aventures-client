@@ -5,7 +5,7 @@ import { getSite } from '../api'
 import Footer from '../components/layout/Footer'
 import Header from '../components/layout/Header'
 import Seo from '../components/seo/Seo'
-import { apiFetch, getApiUrl } from '../lib/apiClient'
+import { ApiError, apiFetch, getApiUrl } from '../lib/apiClient'
 import { useAuth } from '../lib/auth'
 import type { SiteInfo } from '../types/content'
 
@@ -57,11 +57,13 @@ export default function SharedQuotation() {
     const [error, setError] = useState<string | null>(null)
     const [loading, setLoading] = useState(true)
     const checkoutBusy = useRef(false)
+    const [revision, setRevision] = useState(0)
     useEffect(() => {
         const restore = (event: PageTransitionEvent) => {
             if (event.persisted) {
                 checkoutBusy.current = false
                 setPaying(false)
+                setRevision(value => value + 1)
             }
         }
         window.addEventListener('pageshow', restore)
@@ -79,7 +81,8 @@ export default function SharedQuotation() {
         let cancelled = false
         setLoading(true)
         setError(null)
-        void apiFetch<ShareLookup>(`/api/quotation-shares/${encodeURIComponent(token)}`)
+        setPayError(null)
+        void apiFetch<ShareLookup>(`/api/quotation-shares/${encodeURIComponent(token)}`, { cache: 'no-store' })
             .then((result) => {
                 if (!cancelled) setData(result)
             })
@@ -95,7 +98,7 @@ export default function SharedQuotation() {
         return () => {
             cancelled = true
         }
-    }, [token])
+    }, [token, revision])
 
     const quote = data?.share.quotation
     const booking = quote?.booking
@@ -127,6 +130,13 @@ export default function SharedQuotation() {
             )
             window.location.assign(result.url)
         } catch (err) {
+            if (err instanceof ApiError && err.code === 'ALREADY_PAID') {
+                checkoutBusy.current = false
+                setPaying(false)
+                setLoading(true)
+                setRevision(value => value + 1)
+                return
+            }
             const message = err instanceof Error ? err.message : 'Unable to start payment'
             if (message.toLowerCase().includes('issued to') || message.toLowerCase().includes('forbidden')) {
                 setWrongAccount(true)

@@ -8,6 +8,14 @@ export function getApiUrl(path: string) {
     return `${API_URL}${normalized}`
 }
 
+export class ApiError extends Error {
+    readonly code?: string
+    constructor(message: string, code?: string) {
+        super(message)
+        this.code = code
+    }
+}
+
 export async function apiFetch<T>(
     path: string,
     options: RequestInit & { token?: string | null } = {},
@@ -24,13 +32,15 @@ export async function apiFetch<T>(
 
     if (!res.ok) {
         let message = `Request failed (${res.status})`
+        let code: string | undefined
         try {
-            const body = (await res.json()) as { error?: { message?: string } }
+            const body = (await res.json()) as { error?: { message?: string, code?: string } }
+            code = body.error?.code
             if (body.error?.message) message = body.error.message
         } catch {
             // ignore
         }
-        throw new Error(message)
+        throw new ApiError(message, code)
     }
 
     if (res.status === 204) {
