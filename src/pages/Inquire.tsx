@@ -1,3 +1,4 @@
+import { validPhone, phoneHint } from '../lib/phone'
 import { ArrowRight, X } from 'lucide-react'
 import { motion, useDragControls } from 'motion/react'
 import { useEffect, useState, type FormEvent } from 'react'
@@ -168,7 +169,7 @@ function ConsultationForm({ onClose, embedded = false }: { onClose?: () => void;
             <form onSubmit={submit} className="mt-8 space-y-5">
                 <FormHoneypot />
                 <div className="grid gap-5 sm:grid-cols-2"><input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" className={fieldClass} /><input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" className={fieldClass} /></div>
-                <div className="grid gap-5 sm:grid-cols-2"><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Contact number" className={fieldClass} /><input value={service} onChange={(e) => setService(e.target.value)} placeholder="Service in mind (optional)" className={fieldClass} /></div>
+                <div className="grid gap-5 sm:grid-cols-2"><input type="tel" autoComplete="tel" title={phoneHint} onInput={e => e.currentTarget.setCustomValidity(validPhone(e.currentTarget.value) ? "" : phoneHint)} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Contact number" className={fieldClass} /><input value={service} onChange={(e) => setService(e.target.value)} placeholder="Service in mind (optional)" className={fieldClass} /></div>
                 <textarea required rows={4} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Tell us what you would like to discuss" className={`${fieldClass} resize-y`} />
                 <div className="flex flex-wrap items-center justify-between gap-4 pt-2"><p className="text-xs text-ink/40">We’ll use these details only to respond to your inquiry.</p><button type="submit" disabled={status === 'sending'} className="inline-flex items-center gap-2 bg-royal px-6 py-3 text-sm text-white transition hover:bg-[#0e274b] disabled:opacity-60">{status === 'sending' ? 'Sending…' : 'Book consultation'} <ArrowRight size={15} /></button></div>
                 {status === 'sent' && <p className="text-sm text-royal">Thank you. We’ll be in touch shortly.</p>}

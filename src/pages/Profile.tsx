@@ -1,3 +1,4 @@
+import { validPhone, phoneHint } from '../lib/phone'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { getSite } from '../api'
@@ -132,7 +133,7 @@ export default function Profile() {
                                     Phone
                                 </label>
                                 <input
-                                    id="phone"
+                                    type="tel" title={phoneHint} onInput={e => e.currentTarget.setCustomValidity(validPhone(e.currentTarget.value) ? "" : phoneHint)} id="phone"
                                     value={phone}
                                     onChange={(event) => setPhone(event.target.value)}
                                     className={fieldClass}
