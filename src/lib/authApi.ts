@@ -1,3 +1,4 @@
+import { sessionChanged } from './sessionEvents'
 import { authClient } from './neonAuth'
 
 export type NeonSessionUser = {
@@ -21,11 +22,15 @@ export async function signUpEmail(input: {
     email: string
     password: string
 }) {
-    return unwrap(authClient.signUp.email(input))
+    const data = await unwrap(authClient.signUp.email(input))
+    sessionChanged()
+    return data
 }
 
 export async function signInEmail(input: { email: string; password: string }) {
-    return unwrap(authClient.signIn.email(input))
+    const data = await unwrap(authClient.signIn.email(input))
+    sessionChanged()
+    return data
 }
 
 export async function signInWithGoogle() {
@@ -38,11 +43,15 @@ export async function signInWithGoogle() {
 }
 
 export async function signOut() {
-    await authClient.signOut()
+    await unwrap(authClient.signOut())
+    sessionChanged()
 }
 
 export async function getSession() {
-    return unwrap(authClient.getSession())
+    const callback = new URLSearchParams(window.location.search).has('neon_auth_session_verifier')
+    const session = await unwrap(authClient.getSession())
+    if (callback && session?.user) sessionChanged()
+    return session
 }
 
 export async function getAccessToken(): Promise<string | null> {
@@ -52,7 +61,9 @@ export async function getAccessToken(): Promise<string | null> {
 }
 
 export async function verifyEmailOtp(input: { email: string; otp: string }) {
-    return unwrap(authClient.emailOtp.verifyEmail(input))
+    const data = await unwrap(authClient.emailOtp.verifyEmail(input))
+    sessionChanged()
+    return data
 }
 
 export async function resendVerificationEmail(email: string) {
