@@ -232,7 +232,7 @@ export default function SharedQuotation() {
                                         appUser?.preferredCurrency === 'PHP' &&
                                         booking.currency.toUpperCase() === 'USD' ? (
                                             <p className="mt-2 text-xs leading-relaxed text-ink/50">
-                                                You’ll be offered PHP at checkout (converted by Stripe).{' '}
+                                                Stripe may offer PHP at checkout. Check the currency and total before paying.{' '}
                                                 <Link
                                                     to="/profile"
                                                     className="text-royal underline decoration-gold-deep underline-offset-2"
@@ -316,7 +316,7 @@ export default function SharedQuotation() {
                                     <p className="mt-8 text-center text-sm text-ink/55">This quotation is paid in full.</p>
                                 ) : (
                                     <p className="mt-8 text-center text-sm text-ink/50">
-                                        Review the itinerary and total before the validity date. Reply to the quotation email to request changes or confirm acceptance. Once our team creates your booking, reopen the quotation link to pay online. Check the payment status after checkout. If you need a receipt, reply to the email.
+                                        Review the itinerary and total before accepting. Reply to the quotation email to request changes or confirm acceptance. Once our team creates your booking, reopen the quotation link to pay online. Check the payment status after checkout. If you need a receipt, reply to the email.
                                     </p>
                                 )}
 
